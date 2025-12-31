@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline' 'unsafe-eval'; script-src * 'unsafe-inline' 'unsafe-eval'; connect-src * 'unsafe-inline'; img-src * data: blob: 'unsafe-inline'; frame-src *; style-src * 'unsafe-inline';">
     <title>疯狂动物城居民身份测试</title>
     
-    <script src="https://cdn.staticfile.net/leancloud-storage/4.15.0/av-min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leancloud-storage@4.13.2/dist/av-min.js"></script>
     
     <style>
         :root {
@@ -13,15 +14,15 @@
             --text-main: #574b4b;
             --accent-color: #9db3b1;
             --btn-color: #C6878F;
-            --card-bg: rgba(255, 255, 255, 0.95); /* 增加不透明度 */
+            --card-bg: rgba(255, 255, 255, 0.95);
             --shadow: 0 10px 40px rgba(0,0,0,0.08);
         }
 
-        /* 🔥 核心修复2：强制覆盖深色模式，防止手机变黑 */
+        /* 强制浅色模式 */
         html, body {
             background-color: #FDFBF7 !important;
             color: #574b4b !important;
-            color-scheme: light; /* 告诉浏览器这是一个浅色网页 */
+            color-scheme: light;
         }
         @media (prefers-color-scheme: dark) {
             body { background-color: #FDFBF7 !important; }
@@ -65,9 +66,9 @@
             border: 2px solid #eee; border-radius: 12px;
             font-size: 20px; text-align: center; letter-spacing: 3px; font-weight: bold;
             outline: none; transition: 0.3s; color: var(--text-main);
-            display: block; background: #fff; /* 强制白色背景 */
+            display: block; background: #fff;
             text-transform: uppercase; 
-            -webkit-appearance: none; /* 移除iOS默认样式 */
+            -webkit-appearance: none;
         }
         .input-code:focus { border-color: var(--btn-color); box-shadow: 0 0 0 4px rgba(198, 135, 143, 0.15); }
         
@@ -167,7 +168,8 @@
 
     function initLC() {
         if (typeof AV === 'undefined') {
-            document.getElementById('error-msg').innerText = "⚠️ 资源加载失败，请刷新页面";
+            // 如果加载失败，这次不再报错，而是尝试重新加载
+            document.getElementById('error-msg').innerText = "⚠️ 资源加载中，请稍后点击...";
             return false;
         }
         try {
@@ -223,7 +225,12 @@
     }
 
     async function verifyCode() {
-        if(!initLC()) return;
+        if(!initLC()) {
+            // 再次尝试初始化
+             document.getElementById('error-msg').innerText = "⚠️ 正在连接服务器...";
+             setTimeout(verifyCode, 500); // 0.5秒后重试
+             return;
+        }
 
         const codeInput = document.getElementById('redeem-code').value.trim().toUpperCase();
         const btn = document.getElementById('btn-verify');
@@ -265,7 +272,7 @@
             console.error(error);
             msg.innerText = error.message;
             if(error.message.includes("Network") || error.message.includes("0")) {
-                msg.innerText = "⚠️ 网络不通畅。如果你在中国，请尝试切换 4G/WiFi 再试，或检查是否添加了安全域名。";
+                msg.innerText = "⚠️ 网络不通畅，请检查安全域名设置或切换网络。";
             }
             btn.disabled = false;
             btn.innerText = "验证并进入";
