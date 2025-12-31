@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>疯狂动物城居民身份测试</title>
+    
+    <script src="https://cdn.staticfile.net/leancloud-storage/4.15.0/av-min.js"></script>
+    
+    <style>
+        :root {
+            --bg-color: #FDFBF7;
+            --text-main: #574b4b;
+            --accent-color: #9db3b1;
+            --btn-color: #C6878F;
+            --card-bg: rgba(255, 255, 255, 0.95); /* 增加不透明度 */
+            --shadow: 0 10px 40px rgba(0,0,0,0.08);
+        }
+
+        /* 🔥 核心修复2：强制覆盖深色模式，防止手机变黑 */
+        html, body {
+            background-color: #FDFBF7 !important;
+            color: #574b4b !important;
+            color-scheme: light; /* 告诉浏览器这是一个浅色网页 */
+        }
+        @media (prefers-color-scheme: dark) {
+            body { background-color: #FDFBF7 !important; }
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            margin: 0; padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Microsoft YaHei", sans-serif;
+            height: 100vh; overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        .container {
+            width: 100%; max-width: 480px; height: 100%;
+            position: relative; padding: 20px;
+            display: flex; flex-direction: column; justify-content: center;
+        }
+
+        .page {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateY(20px) scale(0.98); padding: 30px; box-sizing: border-box;
+            background-color: var(--bg-color); 
+            z-index: 0;
+        }
+        .page.active { opacity: 1; pointer-events: all; transform: translateY(0) scale(1); z-index: 10; }
+
+        .login-box {
+            background: var(--card-bg);
+            padding: 40px 30px; border-radius: 24px;
+            box-shadow: var(--shadow); width: 100%; text-align: center;
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.8);
+        }
+        
+        .input-code {
+            width: 90%; max-width: 300px; padding: 15px; margin: 25px auto;
+            border: 2px solid #eee; border-radius: 12px;
+            font-size: 20px; text-align: center; letter-spacing: 3px; font-weight: bold;
+            outline: none; transition: 0.3s; color: var(--text-main);
+            display: block; background: #fff; /* 强制白色背景 */
+            text-transform: uppercase; 
+            -webkit-appearance: none; /* 移除iOS默认样式 */
+        }
+        .input-code:focus { border-color: var(--btn-color); box-shadow: 0 0 0 4px rgba(198, 135, 143, 0.15); }
+        
+        .btn {
+            background: var(--btn-color); color: white; border: none;
+            padding: 16px 40px; font-size: 17px; border-radius: 50px;
+            cursor: pointer; width: 90%; max-width: 300px; font-weight: 600;
+            box-shadow: 0 8px 20px rgba(198, 135, 143, 0.3);
+            transition: all 0.2s; letter-spacing: 1px; margin-top: 10px;
+            -webkit-appearance: none;
+        }
+        .btn:active { transform: scale(0.96); }
+        .btn:disabled { background: #dcc1c4; opacity: 0.8; }
+
+        .question-card {
+            background: #fff; padding: 35px 30px; border-radius: 24px;
+            box-shadow: var(--shadow); width: 100%; margin-bottom: 25px;
+            text-align: center; position: relative; overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.8);
+        }
+        .question-card::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 6px;
+            background: linear-gradient(90deg, var(--accent-color), var(--btn-color));
+        }
+        .nick-tag {
+            color: var(--btn-color); font-weight: 700; font-size: 15px;
+            margin-bottom: 15px; display: block; text-transform: uppercase; letter-spacing: 1px;
+        }
+        .option-btn {
+            background: #fff; border: 1px solid #eee; padding: 20px;
+            width: 100%; border-radius: 16px; margin-bottom: 15px;
+            text-align: left; color: var(--text-main); font-size: 16px;
+            transition: 0.2s; cursor: pointer; display: flex; align-items: center;
+            -webkit-tap-highlight-color: rgba(0,0,0,0);
+        }
+        .option-btn:active { background: #f0f0f0; border-color: var(--accent-color); transform: scale(0.98); }
+
+        .result-quote {
+            font-style: italic; color: var(--text-main); 
+            margin-bottom: 20px; text-align: center; font-size: 15px; line-height: 1.6;
+            background: #fff; padding: 20px; border-radius: 16px;
+            box-shadow: var(--shadow); width: 100%;
+            border-left: 4px solid var(--btn-color);
+        }
+        .result-img {
+            width: 100%; border-radius: 20px; box-shadow: var(--shadow);
+            margin-bottom: 20px; display: block;
+        }
+        
+        #error-msg { 
+            color: #e74c3c; font-size: 14px; margin-top: 15px; 
+            min-height: 20px; font-weight: 500; padding: 0 10px;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="page-login" class="page active">
+        <div class="login-box">
+            <h1 style="margin:0 0 10px 0; color:var(--text-main); font-size: 24px;">ZPD 入职测试</h1>
+            <p style="font-size:14px; color:#999; margin-bottom:30px; letter-spacing: 1px;">请输入您的专属通行证</p>
+            <input type="text" id="redeem-code" class="input-code" placeholder="输入兑换码">
+            <button class="btn" id="btn-verify" onclick="verifyCode()">验证并进入</button>
+            <div id="error-msg"></div>
+        </div>
+    </div>
+
+    <div id="page-quiz" class="page">
+        <div class="question-card">
+            <span class="nick-tag">🦊 尼克·王尔德:</span>
+            <h3 id="q-text" style="font-weight:600; line-height:1.6; margin-top:0; color:#333;">...</h3>
+        </div>
+        <div id="options-area" style="width: 100%;"></div>
+        <div style="margin-top:20px; font-size:13px; color:#aaa; text-align:center; font-weight: 500;">
+            <span id="progress-text">1/10</span> <br>
+            <a href="#" onclick="prevQuestion()" style="color:#bbb; text-decoration:none; display:inline-block; margin-top:15px; padding: 10px;">↩ 返回上一题</a>
+        </div>
+    </div>
+
+    <div id="page-result" class="page">
+        <h2 style="color:var(--text-main); margin-bottom:15px; font-size: 22px;">评估完成</h2>
+        <div id="result-comment" class="result-quote"></div>
+        <img id="result-img" class="result-img" src="" alt="Result">
+        <p style="font-size:13px; color:#999; text-align:center; margin-top: 0;">长按上方图片保存您的身份卡</p>
+    </div>
+</div>
+
+<script>
+    // ================= 配置区域 =================
+    // ⚠️ 记得把这里的 3 个值换成你自己的！
+    const APP_ID = 'J0x6QI8XqybQJ8QPjLenivAZ-MdYXbMMI';
+    const APP_KEY = 'toJMAAZJwqDfR9sg75sDWFGG';
+    const SERVER_URL = 'https://j0x6qi8x.api.lncldglobal.com'; 
+    // ==========================================
+
+    function initLC() {
+        if (typeof AV === 'undefined') {
+            document.getElementById('error-msg').innerText = "⚠️ 资源加载失败，请刷新页面";
+            return false;
+        }
+        try {
+            if(!AV.applicationId) {
+                AV.init({ appId: APP_ID, appKey: APP_KEY, serverURL: SERVER_URL });
+            }
+            return true;
+        } catch(e) { console.error(e); return false; }
+    }
+
+    const questions = [
+        { type: "EI", nick: "周五晚上，牛局长终于放我们走了...", text: "这时候你会去哪儿？", options: [{t:"去撒哈拉广场最热的俱乐部，朋友越多越好！",v:"E"}, {t:"买根爪爪冰棍，躲回公寓看书，谁也别理我。",v:"I"}] },
+        { type: "SN", nick: "刚踏进动物城火车站大厅，你第一眼看什么？", text: "你的关注点是：", options: [{t:"找地图、咨询台、出口标识——先搞清状况。",v:"S"}, {t:"看那个巨大的喷泉！幻想我将来要干的大事。",v:"N"}] },
+        { type: "SN", nick: "我和朱迪经常意见不合。你呢？你更相信什么？", text: "做判断的依据：", options: [{t:"眼见为实，相信数据和过去的经验。",v:"S"}, {t:"相信直觉，还有那些还没发生的可能性。",v:"N"}] },
+        { type: "EI", nick: "假如要去新开的'爬行动物区'办案，你怎么入手？", text: "你的调查风格：", options: [{t:"主动出击，跟每个路过的蛇啊蜥蜴啊聊天。",v:"E"}, {t:"先找个阴暗角落蹲一会儿，观察观察再说。",v:"I"}] },
+        { type: "TF", nick: "抓到一个偷萝卜的小贼，但他哭着说是为了生病的妹妹。", text: "你会怎么做？", options: [{t:"虽然感人，但法不容情。依法处理。",v:"T"}, {t:"唉，我心太软。帮他付钱，放他走。",v:"F"}] },
+        { type: "TF", nick: "你的搭档提出了一个很不切实际的热血计划。", text: "你的反应是：", options: [{t:"直接指出逻辑漏洞。效率第一，别浪费时间。",v:"T"}, {t:"委婉一点，不想打击积极性，陪她疯一次。",v:"F"}] },
+        { type: "TF", nick: "你觉得什么才是一个'成功'的动物城居民？", text: "你更认可：", options: [{t:"那些极其聪明、客观、能解决难题的精英。",v:"T"}, {t:"那些善良、能体谅他人、温暖的好人。",v:"F"}] },
+        { type: "JP", nick: "要去冰川镇出差三天。你的行李怎么打包？", text: "关于准备：", options: [{t:"提前列好清单，按顺序打包。我不喜欢惊喜。",v:"J"}, {t:"出发前十分钟随便抓几件。缺什么到了再买。",v:"P"}] },
+        { type: "JP", nick: "如果周末计划突然被大雨打乱了。", text: "你的心态：", options: [{t:"烦死了！我讨厌计划变动，很难适应。",v:"J"}, {t:"无所谓啊，随机应变是我的强项。",v:"P"}] },
+        { type: "JP", nick: "必须要完成一个任务时，你的风格是？", text: "执行方式：", options: [{t:"步步为营，按计划表逐项划钩。",v:"J"}, {t:"看灵感！通常在截止日期前效率最高。",v:"P"}] }
+    ];
+
+    const resultsMap = {
+        "INTJ": { comment: "“哇哦，气场全开。你就像大先生一样，话不多，但脑子里已经下完了整盘棋。提醒我以后别惹你。”", img: "images/card_intj.png" },
+        "INTP": { comment: "“你脑子里的想法比撒哈拉广场的沙子还多。你像巴吉医生一样，总是冷静地分析一切。绝对的技术流。”", img: "images/card_intp.png" },
+        "ENTJ": { comment: "“天生的领导者。你像狮市长一样有宏大的愿景，不管发生什么，你都要掌控全局。这就是所谓的‘王者之气’？”", img: "images/card_entj.png" },
+        "ENTP": { comment: "“哈！看看这是谁？另一个聪明绝顶的家伙。像我，或者那个疯河狸。灵活、机智，我们都知道规则就是用来打破的。”", img: "images/card_entp.png" },
+        "INFJ": { comment: "“你很特别，真的。你像那个宝伯特一样，安静但深不可测。你能看穿别人的伪装，直达内心。”", img: "images/card_infj.png" },
+        "INFP": { comment: "“你活在自己的世界里，就像犀利哥。但这没什么不好，你真诚、敏感，拥有惊人的洞察力。”", img: "images/card_infp.png" },
+        "ENFJ": { comment: "“天哪，又来了一个充满正能量的。你像朱迪一样，热情、善良，总想拯救世界。我们需要你这样的人。”", img: "images/card_enfj.png" },
+        "ENFP": { comment: "“你就是派对的中心！像夏奇羊一样，你充满魅力和创意。只要有你在，就不会无聊。”", img: "images/card_enfp.png" },
+        "ISTJ": { comment: "“精准，太精准了。你办事就像...呃...闪电...一样...稳...。你绝对不会出错，是维持秩序的关键。”", img: "images/card_istj.png" },
+        "ISFJ": { comment: "“你是那种最可靠的朋友。像斯图一样，虽然不喜欢冒险，但为了保护你在乎的人，你会变得无比坚强。”", img: "images/card_isfj.png" },
+        "ESTJ": { comment: "“立正！我仿佛看到了牛局长。你讲规矩、重效率。说实话，如果我们都听你的，效率肯定翻倍。”", img: "images/card_estj.png" },
+        "ESFJ": { comment: "“你大概认识半个动物城的人吧？像露露一样，你热情好客，总是照顾大家的情绪。谁会不喜欢你呢？”", img: "images/card_esfj.png" },
+        "ISTP": { comment: "“人狠话不多。你像加里或者芬尼克，神秘、务实。你不需要废话，你只用行动解决问题。酷。”", img: "images/card_istp.png" },
+        "ISFP": { comment: "“你内心很柔软。像吉迪恩一样，你可能不善言辞，但你把情感都放在了你做的事情里。你有治愈的力量。”", img: "images/card_isfp.png" },
+        "ESTP": { comment: "“你这只狡猾的...呃，我是说机灵的家伙。像威斯顿一样，你反应极快，在哪都能活得风生水起。”", img: "images/card_estp.png" },
+        "ESFP": { comment: "“灯光！摄像！该你上场了！你就像马市长，天生属于舞台。你是那种会让大家忍不住盯着你看的明星。”", img: "images/card_esfp.png" }
+    };
+
+    let currentStep = 0;
+    let userAnswers = [];
+    
+    function getDeviceId() {
+        let id = localStorage.getItem('zpd_device_id');
+        if (!id) {
+            id = 'dev_' + Math.random().toString(36).substr(2, 9);
+            localStorage.setItem('zpd_device_id', id);
+        }
+        return id;
+    }
+
+    async function verifyCode() {
+        if(!initLC()) return;
+
+        const codeInput = document.getElementById('redeem-code').value.trim().toUpperCase();
+        const btn = document.getElementById('btn-verify');
+        const msg = document.getElementById('error-msg');
+        
+        if (!codeInput) { msg.innerText = "请输入兑换码"; return; }
+        
+        btn.disabled = true;
+        btn.innerText = "验证中...";
+        msg.innerText = "";
+
+        try {
+            const query = new AV.Query('RedeemCodes');
+            query.equalTo('code', codeInput);
+            const record = await query.first();
+
+            if (!record) throw new Error("❌ 兑换码无效");
+
+            const status = record.get('status');
+            const deviceId = getDeviceId();
+            const now = new Date();
+
+            if (status === 0) {
+                record.set('status', 1);
+                record.set('deviceId', deviceId);
+                record.set('activatedAt', now);
+                await record.save();
+                startQuiz();
+            } else {
+                const boundDevice = record.get('deviceId');
+                const activeTime = record.get('activatedAt');
+                const diffHours = (now - activeTime) / (1000 * 60 * 60);
+
+                if (boundDevice && boundDevice !== deviceId) throw new Error("⛔ 此码已在其他设备使用");
+                if (diffHours > 24) throw new Error("⏳ 兑换码已过期 (>24h)");
+                startQuiz();
+            }
+        } catch (error) {
+            console.error(error);
+            msg.innerText = error.message;
+            if(error.message.includes("Network") || error.message.includes("0")) {
+                msg.innerText = "⚠️ 网络不通畅。如果你在中国，请尝试切换 4G/WiFi 再试，或检查是否添加了安全域名。";
+            }
+            btn.disabled = false;
+            btn.innerText = "验证并进入";
+        }
+    }
+
+    function startQuiz() {
+        document.getElementById('page-login').classList.remove('active');
+        document.getElementById('page-quiz').classList.add('active');
+        renderQuestion();
+    }
+
+    function renderQuestion() {
+        const q = questions[currentStep];
+        document.getElementById('q-text').innerText = q.text;
+        document.querySelector('.nick-tag').innerText = `🦊 尼克·王尔德: "${q.nick}"`;
+        document.getElementById('progress-text').innerText = `${currentStep + 1} / ${questions.length}`;
+        
+        const area = document.getElementById('options-area');
+        area.innerHTML = '';
+        q.options.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt.t;
+            btn.onclick = () => {
+                userAnswers[currentStep] = opt.v;
+                if (currentStep < questions.length - 1) {
+                    currentStep++;
+                    renderQuestion();
+                } else {
+                    showResult();
+                }
+            };
+            area.appendChild(btn);
+        });
+    }
+
+    function prevQuestion() {
+        if (currentStep > 0) {
+            currentStep--;
+            renderQuestion();
+        }
+    }
+
+    function showResult() {
+        let s = {E:0,I:0,S:0,N:0,T:0,F:0,J:0,P:0};
+        userAnswers.forEach(a => s[a]++);
+        let mbti = (s.E>=s.I?"E":"I") + (s.S>=s.N?"S":"N") + (s.T>=s.F?"T":"F") + (s.J>=s.P?"J":"P");
+        let resultData = resultsMap[mbti] || resultsMap["ENTP"];
+        document.getElementById('result-comment').innerText = resultData.comment;
+        document.getElementById('result-img').src = resultData.img;
+        document.getElementById('page-quiz').classList.remove('active');
+        document.getElementById('page-result').classList.add('active');
+    }
+</script>
+</body>
+</html>
